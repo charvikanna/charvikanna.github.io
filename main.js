@@ -131,58 +131,109 @@
     document.documentElement.addEventListener('mouseleave', function () { glow.classList.remove('on'); });
   }
 
-  // Home sketch: hiker walks up the trail as the page scrolls; the sun toggles night
-  var sketch = document.querySelector('svg.home-sketch');
-  if (sketch) {
-    var route = sketch.querySelector('#route');
-    var hiker = sketch.querySelector('#hiker');
-    var routeLen = route.getTotalLength();
-    var REST = 0.4;          // where the hiker stops after the intro walk
-    var pos = 0.08, started = false, walking = false;
+  // Home stage: curtain, spotlight, and the playbill card behind each prop
+  var stage = document.getElementById('stage');
+  if (stage) {
+    var root = document.documentElement;
+    var dancer = stage.querySelector('.dancer');
+    var props = stage.querySelectorAll('.prop[data-card]');
+    var openProp = null;
 
-    function scrollProgress() {
-      var max = document.documentElement.scrollHeight - window.innerHeight;
-      return max > 0 ? Math.min(Math.max(window.scrollY / max, 0), 1) : 0;
-    }
-    function goal() { return started ? REST + (0.97 - REST) * scrollProgress() : 0.08; }
-    function place(p) {
-      var at = route.getPointAtLength(p * routeLen);
-      var ahead = route.getPointAtLength(Math.min(routeLen, p * routeLen + 3));
-      var dir = ahead.x < at.x ? -1 : 1;
-      hiker.setAttribute('transform', 'translate(' + at.x.toFixed(1) + ' ' + at.y.toFixed(1) + ') scale(' + dir + ' 1)');
-    }
-    function tick() {
-      var g = goal();
-      pos += (g - pos) * 0.045;
-      if (Math.abs(g - pos) < 0.0008) pos = g;
-      place(pos);
-      var moving = pos !== g;
-      hiker.classList.toggle('walking', moving);
-      walking = moving;
-      if (moving) requestAnimationFrame(tick);
-    }
-    function nudge() { if (!walking) { walking = true; requestAnimationFrame(tick); } }
-
-    place(pos);
-    if (reduceMotion) {
-      started = true; pos = goal(); place(pos);
-      hiker.classList.add('ready');
-      window.addEventListener('scroll', function () { pos = goal(); place(pos); }, { passive: true });
-    } else {
-      setTimeout(function () { started = true; hiker.classList.add('ready'); nudge(); }, 1500);
-      window.addEventListener('scroll', function () { if (started) nudge(); }, { passive: true });
+    // Curtain: closed only on the first visit; any click or key opens it early
+    if (root.classList.contains('curtain-closed')) {
+      var openCurtain = function () {
+        if (!root.classList.contains('curtain-closed')) return;
+        try { localStorage.setItem('curtainSeen', '1'); } catch (e) {}
+        root.classList.add('curtain-opening');
+        root.classList.remove('curtain-closed');
+        setTimeout(function () { root.classList.remove('curtain-opening'); }, 1700);
+      };
+      setTimeout(openCurtain, 600);
+      document.addEventListener('click', openCurtain, { once: true });
+      document.addEventListener('keydown', openCurtain, { once: true });
     }
 
-    var sun = sketch.querySelector('#sun');
-    function toggleNight() {
-      sketch.classList.toggle('night');
-      sketch.classList.remove('shooting');
-      void sketch.getBoundingClientRect();
-      if (!reduceMotion) sketch.classList.add('shooting');
-    }
-    sun.addEventListener('click', toggleNight);
-    sun.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleNight(); }
+    var centerOf = function (el) {
+      var r = el.getBoundingClientRect();
+      return r.left + r.width / 2 - stage.getBoundingClientRect().left;
+    };
+    var aim = function () {
+      // The dancer's standing foot is a little right of her box's center
+      var x = openProp ? centerOf(openProp) : centerOf(dancer) + dancer.offsetWidth * 0.09;
+      stage.style.setProperty('--spot', x + 'px');
+    };
+    var cardFor = function (prop) { return document.getElementById(prop.getAttribute('data-card')); };
+    var place = function (prop, card) {
+      // Above floor props, below hanging posters, kept inside the stage (phones use a bottom sheet via CSS)
+      var s = stage.getBoundingClientRect(), r = prop.getBoundingClientRect();
+      var left = r.left - s.left + r.width / 2 - card.offsetWidth / 2;
+      var top = prop.classList.contains('poster') ? r.bottom - s.top + 14 : r.top - s.top - card.offsetHeight - 18;
+      card.style.left = Math.max(12, Math.min(left, s.width - card.offsetWidth - 12)) + 'px';
+      card.style.top = Math.max(70, Math.min(top, s.height - card.offsetHeight - 14)) + 'px';
+    };
+    var closeCard = function (returnFocus) {
+      if (!openProp) return;
+      var prop = openProp;
+      openProp = null;
+      cardFor(prop).hidden = true;
+      prop.classList.remove('on');
+      prop.setAttribute('aria-expanded', 'false');
+      aim();
+      if (returnFocus) prop.focus();
+    };
+
+    props.forEach(function (prop) {
+      var card = cardFor(prop);
+      // Without JavaScript these are plain links; with it they open a card
+      prop.setAttribute('role', 'button');
+      prop.setAttribute('aria-expanded', 'false');
+      prop.setAttribute('aria-controls', card.id);
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'bill-close';
+      x.setAttribute('aria-label', 'Close');
+      x.textContent = '\u00d7';
+      x.addEventListener('click', function () { closeCard(true); });
+      card.appendChild(x);
+
+      var toggle = function () {
+        var wasOpen = openProp === prop;
+        closeCard(false);
+        if (wasOpen) return;
+        openProp = prop;
+        card.hidden = false;
+        prop.classList.add('on');
+        prop.setAttribute('aria-expanded', 'true');
+        place(prop, card);
+        aim();
+        card.focus({ preventScroll: true });
+      };
+      prop.addEventListener('click', function (e) {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return; // let people open the page in a new tab
+        e.preventDefault();
+        toggle();
+      });
+      prop.addEventListener('keydown', function (e) {
+        if (e.key === ' ') { e.preventDefault(); toggle(); }
+      });
+    });
+
+    document.addEventListener('click', function (e) {
+      if (openProp && !e.target.closest('.playbill, .prop')) closeCard(false);
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeCard(true); });
+    window.addEventListener('resize', function () {
+      if (openProp) place(openProp, cardFor(openProp));
+      aim();
+    });
+    window.addEventListener('load', aim);
+    aim();
+
+    dancer.addEventListener('click', function () {
+      if (reduceMotion) return;
+      dancer.classList.remove('twirl');
+      void dancer.offsetWidth;
+      dancer.classList.add('twirl');
     });
   }
 
