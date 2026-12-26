@@ -852,7 +852,6 @@ a.fav:hover { transform: translateY(-3px); border-color: var(--accent-strong); b
 .marquee h1 em { color: var(--accent); }
 .marquee p { margin-top: 10px; font-size: 17px; color: var(--muted); }
 .marquee p strong { font-weight: 500; color: var(--text); }
-.marquee p.small { margin-top: 0; font-size: 14px; }
 
 /* Sketch line styles */
 .scene svg { display: block; width: 100%; height: auto; overflow: visible; }
@@ -1044,7 +1043,7 @@ a.fav:hover { transform: translateY(-3px); border-color: var(--accent-strong); b
   .marquee { position: relative; top: 0; }
   .marquee h1 { font-size: clamp(48px, 14vw, 80px); }
   .marquee p { font-size: 15.5px; }
-  .scene { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px 8px; margin-top: 18px; }
+  .scene { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px 8px; margin-top: 36px; }
   .prop { position: relative; left: auto !important; bottom: auto; grid-column: span 2; justify-self: center; width: min(100%, 120px); transform: none; }
   .poster { top: 0; padding-top: 0; width: 70px; align-self: start; }
   .poster::before { top: -26px; height: 27px; }
